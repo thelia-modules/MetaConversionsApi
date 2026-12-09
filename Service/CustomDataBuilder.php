@@ -19,9 +19,10 @@ use Thelia\Model\Country;
 use Thelia\Model\Currency;
 use Thelia\Model\ModuleQuery;
 use Thelia\Model\Order;
+use Thelia\Model\Product;
 
 /**
- * The `custom_data` of AddToCart and Purchase: the same contents as the 2.x line (product reference, title,
+ * The `custom_data` of ViewContent, AddToCart and Purchase: the same contents as the 2.x line (product reference, title,
  * description, unit price, quantity, delivery category for an order). Unit prices include taxes, like the value.
  */
 final readonly class CustomDataBuilder
@@ -51,6 +52,41 @@ final readonly class CustomDataBuilder
             )],
             $currency,
             $unitPrice * $addedQuantity,
+        );
+    }
+
+    /**
+     * A product page: the reference as content identifier, like AddToCart. The price (default sale element, with
+     * taxes, promotional price when on sale) is left out when it cannot be read, the event is still worth sending.
+     *
+     * @return array<string, mixed>
+     */
+    public function forViewedProduct(Product $product, ?Currency $currency, Country $taxCountry): array
+    {
+        $reference = (string) $product->getRef();
+        $unitPrice = null;
+
+        if (null !== $currency) {
+            try {
+                $saleElements = $product->getDefaultSaleElements();
+                $prices = $saleElements->getPricesByCurrency($currency);
+                $unitPrice = round((float) $product->getTaxedPrice($taxCountry, $saleElements->getPromo() ? $prices->getPromoPrice() : $prices->getPrice()), 2);
+            } catch (\Throwable) {
+                $unitPrice = null;
+            }
+        }
+
+        $content = array_filter(['id' => $reference, 'item_price' => $unitPrice], static fn (mixed $item): bool => null !== $item);
+
+        return array_filter(
+            [
+                'content_type' => 'product',
+                'content_ids' => [$reference],
+                'contents' => [$content],
+                'currency' => null === $unitPrice ? null : strtolower((string) $currency?->getCode()),
+                'value' => $unitPrice,
+            ],
+            static fn (mixed $item): bool => null !== $item,
         );
     }
 

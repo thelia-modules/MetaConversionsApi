@@ -24,7 +24,7 @@ use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
- * PageView for every page of the shop served to a visitor: a full HTML page answering a GET, not an XHR, a Turbo
+ * PageView, and ViewContent on a product page, for every page of the shop served to a visitor: a full HTML page answering a GET, not an XHR, a Turbo
  * frame, a live component, the API or the back office. It runs after the Symfony response listener (priority 0),
  * which sets the content type. A failure is logged, the page is served.
  */
@@ -52,6 +52,7 @@ final readonly class PageViewListener implements EventSubscriberInterface
         }
 
         $this->safely(ConversionTracker::PAGE_VIEW, $this->tracker->trackPageView(...));
+        $this->safely(ConversionTracker::VIEW_CONTENT, $this->tracker->trackViewContent(...));
     }
 
     private function safely(string $eventName, callable $track): void
