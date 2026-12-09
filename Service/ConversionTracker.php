@@ -24,6 +24,7 @@ use Thelia\Model\Currency;
 use Thelia\Model\Customer;
 use Thelia\Model\Lang;
 use Thelia\Model\Order;
+use Thelia\Model\ProductQuery;
 
 /**
  * Turns what happens on the shop into events of the Conversions API, queued for the end of the request.
@@ -36,6 +37,7 @@ use Thelia\Model\Order;
 final readonly class ConversionTracker
 {
     public const PAGE_VIEW = 'PageView';
+    public const VIEW_CONTENT = 'ViewContent';
     public const ADD_TO_CART = 'AddToCart';
     public const INITIATE_CHECKOUT = 'InitiateCheckout';
     public const COMPLETE_REGISTRATION = 'CompleteRegistration';
@@ -43,6 +45,9 @@ final readonly class ConversionTracker
 
     /** Set once InitiateCheckout is sent, cleared when the visitor places an order: once per visit until then. */
     public const CHECKOUT_STARTED_SESSION_KEY = 'fb_begin_checkout';
+
+    /** The `_view` of a product page. */
+    private const PRODUCT_VIEW = 'product';
 
     /** The back office and its API are never tracked. */
     private const ADMIN_PATH_PREFIXES = ['/admin', '/api/admin'];
@@ -69,6 +74,38 @@ final readonly class ConversionTracker
         }
 
         $this->queueVisitorEvent($request, self::PAGE_VIEW);
+    }
+
+    /**
+     * Once per display of a product page, never for a request made by the page itself (live component, XHR). Shares
+     * its identifier with the Meta pixel of the theme ({@see PixelEventIds}), which the template asks for while the
+     * page is rendered, before this event is queued.
+     */
+    public function trackViewContent(): void
+    {
+        $request = $this->trackedVisitorRequest();
+        if (null === $request || !PageRequest::isFullPage($request) || self::PRODUCT_VIEW !== $request->attributes->get('_view')) {
+            return;
+        }
+
+        $productId = (int) ($request->attributes->get('product_id') ?? $request->query->getInt('product_id'));
+        $product = $productId > 0 ? ProductQuery::create()->findPk($productId) : null;
+        if (null === $product) {
+            return;
+        }
+
+        $session = $request->hasSession() ? $request->getSession() : null;
+
+        $this->queueVisitorEvent(
+            $request,
+            self::VIEW_CONTENT,
+            $this->customDataBuilder->forViewedProduct(
+                $product,
+                $session instanceof Session ? $session->getCurrency() : null,
+                $this->taxEngine->getDeliveryCountry(),
+            ),
+            eventId: $this->pixelEventIds->pageEventId(self::VIEW_CONTENT),
+        );
     }
 
     /**
@@ -205,7 +242,7 @@ final readonly class ConversionTracker
             time(),
             $this->userData(VisitorSnapshot::fromRequest($request), $customer),
             $eventId,
-            $request->getUri(),
+            PageRequest::sourceUrl($request),
             $customData,
         ));
     }

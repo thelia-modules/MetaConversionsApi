@@ -42,7 +42,7 @@ final readonly class VisitorSnapshot
             self::stringOrNull($request->headers->get('User-Agent')),
             self::stringOrNull($request->cookies->get(self::FACEBOOK_CLICK_COOKIE)),
             self::stringOrNull($request->cookies->get(self::FACEBOOK_BROWSER_COOKIE)),
-            $request->getUri(),
+            PageRequest::sourceUrl($request),
         );
     }
 

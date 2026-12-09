@@ -15,6 +15,7 @@ declare(strict_types=1);
 namespace MetaConversionsApi\EventListener;
 
 use MetaConversionsApi\Service\ConversionTracker;
+use MetaConversionsApi\Service\PageRequest;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\Request;
@@ -23,16 +24,13 @@ use Symfony\Component\HttpKernel\Event\ResponseEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
 
 /**
- * PageView for every page of the shop served to a visitor: a full HTML page answering a GET, not an XHR, a Turbo
+ * PageView, and ViewContent on a product page, for every page of the shop served to a visitor: a full HTML page answering a GET, not an XHR, a Turbo
  * frame, a live component, the API or the back office. It runs after the Symfony response listener (priority 0),
  * which sets the content type. A failure is logged, the page is served.
  */
 final readonly class PageViewListener implements EventSubscriberInterface
 {
     public const PRIORITY = -16;
-
-    /** Paths that never serve a page: API, live components and profiler (`/_…`). */
-    private const IGNORED_PATH_PREFIXES = ['/api', '/_'];
 
     public function __construct(
         private ConversionTracker $tracker,
@@ -53,10 +51,16 @@ final readonly class PageViewListener implements EventSubscriberInterface
             return;
         }
 
+        $this->safely(ConversionTracker::PAGE_VIEW, $this->tracker->trackPageView(...));
+        $this->safely(ConversionTracker::VIEW_CONTENT, $this->tracker->trackViewContent(...));
+    }
+
+    private function safely(string $eventName, callable $track): void
+    {
         try {
-            $this->tracker->trackPageView();
+            $track();
         } catch (\Throwable $throwable) {
-            $this->logger->error(\sprintf('Meta Conversions API: PageView not tracked (%s: %s)', $throwable::class, $throwable->getMessage()));
+            $this->logger->error(\sprintf('Meta Conversions API: %s not tracked (%s: %s)', $eventName, $throwable::class, $throwable->getMessage()));
         }
     }
 
@@ -66,14 +70,8 @@ final readonly class PageViewListener implements EventSubscriberInterface
             return false;
         }
 
-        if ($request->isXmlHttpRequest() || $request->headers->has('Turbo-Frame')) {
+        if (!PageRequest::isFullPage($request)) {
             return false;
-        }
-
-        foreach (self::IGNORED_PATH_PREFIXES as $prefix) {
-            if (str_starts_with($request->getPathInfo(), $prefix)) {
-                return false;
-            }
         }
 
         return str_starts_with((string) $response->headers->get('Content-Type'), 'text/html');

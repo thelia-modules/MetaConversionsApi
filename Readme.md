@@ -1,7 +1,7 @@
 # Meta Conversions Api
 
 Sends the conversions of the shop to the Meta Conversions API, from the server: PageView, AddToCart,
-InitiateCheckout, CompleteRegistration and Purchase.
+InitiateCheckout, CompleteRegistration, ViewContent and Purchase.
 
 Thelia 3.2 or later. The 2.x line of this module is for Thelia 2.
 
@@ -36,6 +36,7 @@ In the back office, module configuration page:
 | Event | When | Shared identifier with the pixel |
 |---|---|---|
 | PageView | every HTML page of the shop answering a GET (not the back office, the API, an XHR, a Turbo frame or a live component) | no |
+| ViewContent | a product page displayed (`_view` is `product` and `product_id` is set), once per display, never for a live component or an XHR | yes, see below |
 | AddToCart | a product added to the cart (`CART_ADDITEM`), with the added quantity; not for a product offered by a coupon | yes, see below |
 | InitiateCheckout | a delivery address chosen (`CART_SET_DELIVERY_ADDRESS`), once per visit until an order is placed | no |
 | CompleteRegistration | an account created from the front office (`CREATE_CUSTOMER_MINIMAL`, `CUSTOMER_CREATEACCOUNT`) | no |
@@ -82,6 +83,17 @@ The theme gets the identifier of the last AddToCart sent by the server with the 
 `meta_conversions_api_event_id('AddToCart')` (read once, null when none is waiting) and passes it as `eventID` to
 the pixel, so that Meta counts the conversion once. Purchase uses the order reference.
 
+ViewContent works the same way with `meta_conversions_api_event_id('ViewContent')`, but the identifier belongs to the
+page display: call it while the product page is rendered, it is the one the server event of that page carries
+(the same value on every call of the request, so the theme may read it more than once).
+
+### Page address of the events
+
+`event_source_url` is the address of the page the visitor is on. A request made by the page itself (live component,
+XHR, Turbo frame, API, an `Accept` header without HTML) sends the `Referer` when it has the same scheme, host and
+port as the request, and no address otherwise, rather than a technical one such as `/_components/…`. The same rule applies to
+the address frozen on an order for Purchase.
+
 ## Tests
 
 Run from the root of the Thelia project, against a disposable test database whose name ends with `_test`:
@@ -92,6 +104,18 @@ vendor/bin/phpunit --bootstrap vendor/thelia/modules/MetaConversionsApi/Tests/bo
 ```
 
 Nothing leaves the machine: the Conversions API is replaced by a mock.
+
+## Changes in 3.1.0
+
+- ViewContent is sent from the server on a product page, with an identifier shared with the pixel
+  (`meta_conversions_api_event_id('ViewContent')`), `content_type`, the product reference, and the price with taxes
+  and the currency when the default sale element gives them.
+- A request counts as a full page only when its `Accept` header is absent or accepts HTML (`text/html` or `*/*`):
+  this criterion is shared with PageView, so a GET asking for another type (JSON for instance) no longer queues one.
+- A page whose template asks for `meta_conversions_api_event_id('ViewContent')` is answered `private, no-store`, so
+  the shared cache of the core never serves one identifier to several visitors.
+- `event_source_url` is the page of the visitor, not the address of the live component or XHR request that carried
+  the event (the `Referer` when its scheme, host and port are those of the request, nothing otherwise).
 
 ## Changes in 3.0.0
 

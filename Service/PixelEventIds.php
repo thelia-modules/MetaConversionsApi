@@ -14,6 +14,7 @@ declare(strict_types=1);
 
 namespace MetaConversionsApi\Service;
 
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Session\SessionInterface;
 
@@ -24,6 +25,11 @@ use Symfony\Component\HttpFoundation\Session\SessionInterface;
 final readonly class PixelEventIds
 {
     public const SESSION_KEY = 'metaconversionsapi.pixel_event_ids';
+
+    /** Events of a page display: the identifier lives in the request, the template needs it before the event is queued. */
+    public const REQUEST_EVENTS = ['ViewContent'];
+
+    private const REQUEST_ATTRIBUTE_PREFIX = '_meta_conversions_api_event_id.';
 
     public function __construct(
         private RequestStack $requestStack,
@@ -49,6 +55,10 @@ final readonly class PixelEventIds
      */
     public function pull(string $eventName): ?string
     {
+        if (\in_array($eventName, self::REQUEST_EVENTS, true)) {
+            return $this->pageEventId($eventName);
+        }
+
         $session = $this->session();
         if (null === $session) {
             return null;
@@ -64,6 +74,39 @@ final readonly class PixelEventIds
         $session->set(self::SESSION_KEY, $eventIds);
 
         return $eventId;
+    }
+
+    /**
+     * The identifier of the event of this page display, the same for the template and the server event: created by
+     * the first caller, null without a request.
+     */
+    public function pageEventId(string $eventName): ?string
+    {
+        $request = $this->requestStack->getMainRequest();
+        if (null === $request) {
+            return null;
+        }
+
+        $attribute = self::REQUEST_ATTRIBUTE_PREFIX.$eventName;
+        if (!\is_string($request->attributes->get($attribute))) {
+            $request->attributes->set($attribute, bin2hex(random_bytes(16)));
+        }
+
+        return $request->attributes->get($attribute);
+    }
+
+    /**
+     * Whether the template of this request asked for the identifier of a page event.
+     */
+    public function hasPageEventId(Request $request): bool
+    {
+        foreach (self::REQUEST_EVENTS as $eventName) {
+            if (\is_string($request->attributes->get(self::REQUEST_ATTRIBUTE_PREFIX.$eventName))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function session(): ?SessionInterface
