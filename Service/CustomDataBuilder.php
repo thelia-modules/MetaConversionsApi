@@ -14,6 +14,7 @@ declare(strict_types=1);
 
 namespace MetaConversionsApi\Service;
 
+use Psr\Log\LoggerInterface;
 use Thelia\Model\CartItem;
 use Thelia\Model\Country;
 use Thelia\Model\Currency;
@@ -27,6 +28,11 @@ use Thelia\Model\Product;
  */
 final readonly class CustomDataBuilder
 {
+    public function __construct(
+        private ?LoggerInterface $logger = null,
+    ) {
+    }
+
     public const HOME_DELIVERY = 'home_delivery';
     public const IN_STORE = 'in_store';
     public const CURBSIDE = 'curbside';
@@ -71,7 +77,8 @@ final readonly class CustomDataBuilder
                 $saleElements = $product->getDefaultSaleElements();
                 $prices = $saleElements->getPricesByCurrency($currency);
                 $unitPrice = round((float) $product->getTaxedPrice($taxCountry, $saleElements->getPromo() ? $prices->getPromoPrice() : $prices->getPrice()), 2);
-            } catch (\Throwable) {
+            } catch (\Throwable $throwable) {
+                $this->logger?->debug(\sprintf('Meta Conversions API: price of product %s not read (%s: %s)', $reference, $throwable::class, $throwable->getMessage()));
                 $unitPrice = null;
             }
         }

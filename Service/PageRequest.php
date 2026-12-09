@@ -55,6 +55,13 @@ final readonly class PageRequest
             return null;
         }
 
-        return 0 === strcasecmp($parts['host'], $request->getHost()) ? $referer : null;
+        $scheme = $parts['scheme'];
+        $defaultPort = 'https' === $scheme ? 443 : 80;
+
+        $sameOrigin = $scheme === $request->getScheme()
+            && 0 === strcasecmp($parts['host'], $request->getHost())
+            && ($parts['port'] ?? $defaultPort) === $request->getPort();
+
+        return $sameOrigin ? $referer : null;
     }
 }

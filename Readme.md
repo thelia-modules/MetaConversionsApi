@@ -90,8 +90,8 @@ page display: call it while the product page is rendered, it is the one the serv
 ### Page address of the events
 
 `event_source_url` is the address of the page the visitor is on. A request made by the page itself (live component,
-XHR, Turbo frame, API, an `Accept` header without HTML) sends the `Referer` when it belongs to the same host as the
-request, and no address otherwise, rather than a technical one such as `/_components/…`. The same rule applies to
+XHR, Turbo frame, API, an `Accept` header without HTML) sends the `Referer` when it has the same scheme, host and
+port as the request, and no address otherwise, rather than a technical one such as `/_components/…`. The same rule applies to
 the address frozen on an order for Purchase.
 
 ## Tests
@@ -110,8 +110,12 @@ Nothing leaves the machine: the Conversions API is replaced by a mock.
 - ViewContent is sent from the server on a product page, with an identifier shared with the pixel
   (`meta_conversions_api_event_id('ViewContent')`), `content_type`, the product reference, and the price with taxes
   and the currency when the default sale element gives them.
+- A request counts as a full page only when its `Accept` header is absent or accepts HTML (`text/html` or `*/*`):
+  this criterion is shared with PageView, so a GET asking for another type (JSON for instance) no longer queues one.
+- A page whose template asks for `meta_conversions_api_event_id('ViewContent')` is answered `private, no-store`, so
+  the shared cache of the core never serves one identifier to several visitors.
 - `event_source_url` is the page of the visitor, not the address of the live component or XHR request that carried
-  the event (the `Referer` of the same host, nothing otherwise).
+  the event (the `Referer` when its scheme, host and port are those of the request, nothing otherwise).
 
 ## Changes in 3.0.0
 

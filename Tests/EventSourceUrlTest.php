@@ -57,6 +57,35 @@ final class EventSourceUrlTest extends ConversionTestCase
         self::assertNull($this->onlyQueuedEvent(ConversionTracker::ADD_TO_CART)->sourceUrl);
     }
 
+    public function testARefererOfAnotherPortOrAnotherSchemeIsIgnored(): void
+    {
+        $referers = [
+            'port' => 'https://shop.test:8443/product/helmet',
+            'scheme' => 'http://shop.test/product/helmet',
+            'default port written out' => 'https://shop.test:443/product/helmet',
+        ];
+
+        foreach ($referers as $label => $referer) {
+            $request = $this->visitorRequest(path: '/_components/AddToCart/add');
+            $request->headers->set('Referer', $referer);
+
+            $expected = 'default port written out' === $label ? $referer : null;
+            self::assertSame($expected, VisitorSnapshot::fromRequest($request)->sourceUrl, $label);
+        }
+    }
+
+    public function testAPurchaseFrozenByAComponentRequestWithoutRefererHasNoSourceUrl(): void
+    {
+        $order = $this->orderWithTwoProducts();
+        $this->onRequest($this->visitorRequest(path: '/_components/Payment/choose'));
+        $tracker = $this->tracker();
+
+        $tracker->rememberVisitor($order);
+        $tracker->trackPurchase($order);
+
+        self::assertNull($this->onlyQueuedEvent(ConversionTracker::PURCHASE)->sourceUrl);
+    }
+
     public function testAComponentRequestWithoutRefererSendsNoAddress(): void
     {
         $this->onRequest($this->visitorRequest(path: '/_components/AddToCart/add'));
