@@ -14,6 +14,7 @@ declare(strict_types=1);
 
 namespace MetaConversionsApi\Service;
 
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Session\SessionInterface;
 
@@ -92,6 +93,20 @@ final readonly class PixelEventIds
         }
 
         return $request->attributes->get($attribute);
+    }
+
+    /**
+     * Whether the template of this request asked for the identifier of a page event.
+     */
+    public function hasPageEventId(Request $request): bool
+    {
+        foreach (self::REQUEST_EVENTS as $eventName) {
+            if (\is_string($request->attributes->get(self::REQUEST_ATTRIBUTE_PREFIX.$eventName))) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function session(): ?SessionInterface

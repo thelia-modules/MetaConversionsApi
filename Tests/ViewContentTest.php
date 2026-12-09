@@ -15,10 +15,15 @@ declare(strict_types=1);
 namespace MetaConversionsApi\Tests;
 
 use MetaConversionsApi\EventListener\PageViewListener;
+use MetaConversionsApi\EventListener\PixelEventIdPrivacyListener;
 use MetaConversionsApi\Service\ConversionEvent;
 use MetaConversionsApi\Service\ConversionTracker;
 use MetaConversionsApi\Service\PixelEventIds;
 use Monolog\Logger;
+use Symfony\Component\EventDispatcher\EventDispatcherInterface;
+use Symfony\Component\HttpKernel\KernelEvents;
+use Thelia\Core\SharedCache\SharedCacheMode;
+use Thelia\Model\ConfigQuery;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\ResponseEvent;
@@ -112,6 +117,45 @@ final class ViewContentTest extends ConversionTestCase
         $this->respond($request);
 
         self::assertSame([ConversionTracker::PAGE_VIEW], $this->queuedEventNames());
+    }
+
+    public function testAPageThatAskedForTheIdentifierIsNeverSharedByTheCoreCache(): void
+    {
+        ConfigQuery::write(SharedCacheMode::CONFIG_KEY, SharedCacheMode::ENABLED->value);
+        $kernel = self::$kernel;
+        self::assertInstanceOf(HttpKernelInterface::class, $kernel);
+        $dispatcher = static::getContainer()->get('event_dispatcher');
+        self::assertInstanceOf(EventDispatcherInterface::class, $dispatcher);
+        // The compiled test container is never rebuilt: the module listener is added by hand (the module registers it by
+        // autoconfiguration, like its other listeners); the listener of the core is the real one.
+        $dispatcher->addSubscriber(new PixelEventIdPrivacyListener(new PixelEventIds($this->requestStack)));
+        $product = $this->product('HELMET-1', 'Helmet');
+
+        $serve = function (bool $templateAsksForTheIdentifier) use ($kernel, $dispatcher, $product): Response {
+            $request = Request::create('https://shop.test/product/helmet');
+            $request->attributes->set('_view', 'product');
+            $request->attributes->set('product_id', $product->getId());
+            $this->onRequest($request);
+            if ($templateAsksForTheIdentifier) {
+                (new PixelEventIds($this->requestStack))->pull(ConversionTracker::VIEW_CONTENT);
+            }
+
+            $response = new Response('<html></html>', 200, ['Content-Type' => 'text/html; charset=UTF-8']);
+            $dispatcher->dispatch(new ResponseEvent($kernel, $request, HttpKernelInterface::MAIN_REQUEST, $response), KernelEvents::RESPONSE);
+
+            return $response;
+        };
+
+        try {
+            $withoutIdentifier = $serve(false);
+            self::assertTrue($withoutIdentifier->headers->hasCacheControlDirective('public'), 'Control: the core shares this page, so the test reaches its real decision.');
+
+            $withIdentifier = $serve(true);
+            self::assertFalse($withIdentifier->headers->hasCacheControlDirective('public'));
+            self::assertTrue($withIdentifier->headers->hasCacheControlDirective('no-store'));
+        } finally {
+            ConfigQuery::write(SharedCacheMode::CONFIG_KEY, SharedCacheMode::DISABLED->value);
+        }
     }
 
     private function productPageRequest(int $productId, ?bool $consent = true, string $path = '/product/helmet', bool $asAttribute = true): Request
