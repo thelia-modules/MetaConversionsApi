@@ -205,7 +205,7 @@ final readonly class ConversionTracker
             time(),
             $this->userData(VisitorSnapshot::fromRequest($request), $customer),
             $eventId,
-            $request->getUri(),
+            PageRequest::sourceUrl($request),
             $customData,
         ));
     }

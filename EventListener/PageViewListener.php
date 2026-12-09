@@ -15,6 +15,7 @@ declare(strict_types=1);
 namespace MetaConversionsApi\EventListener;
 
 use MetaConversionsApi\Service\ConversionTracker;
+use MetaConversionsApi\Service\PageRequest;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\HttpFoundation\Request;
@@ -30,9 +31,6 @@ use Symfony\Component\HttpKernel\KernelEvents;
 final readonly class PageViewListener implements EventSubscriberInterface
 {
     public const PRIORITY = -16;
-
-    /** Paths that never serve a page: API, live components and profiler (`/_…`). */
-    private const IGNORED_PATH_PREFIXES = ['/api', '/_'];
 
     public function __construct(
         private ConversionTracker $tracker,
@@ -53,10 +51,15 @@ final readonly class PageViewListener implements EventSubscriberInterface
             return;
         }
 
+        $this->safely(ConversionTracker::PAGE_VIEW, $this->tracker->trackPageView(...));
+    }
+
+    private function safely(string $eventName, callable $track): void
+    {
         try {
-            $this->tracker->trackPageView();
+            $track();
         } catch (\Throwable $throwable) {
-            $this->logger->error(\sprintf('Meta Conversions API: PageView not tracked (%s: %s)', $throwable::class, $throwable->getMessage()));
+            $this->logger->error(\sprintf('Meta Conversions API: %s not tracked (%s: %s)', $eventName, $throwable::class, $throwable->getMessage()));
         }
     }
 
@@ -66,14 +69,8 @@ final readonly class PageViewListener implements EventSubscriberInterface
             return false;
         }
 
-        if ($request->isXmlHttpRequest() || $request->headers->has('Turbo-Frame')) {
+        if (!PageRequest::isFullPage($request)) {
             return false;
-        }
-
-        foreach (self::IGNORED_PATH_PREFIXES as $prefix) {
-            if (str_starts_with($request->getPathInfo(), $prefix)) {
-                return false;
-            }
         }
 
         return str_starts_with((string) $response->headers->get('Content-Type'), 'text/html');
