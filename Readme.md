@@ -38,7 +38,7 @@ In the back office, module configuration page:
 | PageView | every HTML page of the shop answering a GET (not the back office, the API, an XHR, a Turbo frame or a live component) | no |
 | ViewContent | a product page displayed (`_view` is `product` and `product_id` is set), once per display, never for a live component or an XHR | yes, see below |
 | AddToCart | a product added to the cart (`CART_ADDITEM`), with the added quantity; not for a product offered by a coupon | yes, see below |
-| InitiateCheckout | a delivery address chosen (`CART_SET_DELIVERY_ADDRESS`), once per visit until an order is placed | no |
+| InitiateCheckout | a delivery address chosen (`CART_SET_DELIVERY_ADDRESS`), once per visit until an order is placed | yes, see below |
 | CompleteRegistration | an account created from the front office (`CREATE_CUSTOMER_MINIMAL`, `CUSTOMER_CREATEACCOUNT`) | no |
 | Purchase | an order reaching the paid status | the order reference |
 
@@ -65,7 +65,8 @@ Axeptio project, otherwise nobody can accept it and nothing is sent. Another con
 The paid status is often set without the visitor's browser: the server call of a payment provider, a cheque or a
 transfer recorded later by the merchant. When the visitor places the order (`ORDER_BEFORE_PAYMENT`), the module
 freezes on the order, in the core `meta_data` table (key `meta_conversions_api_visitor`), the browser details of a
-consenting visitor: IP address, user agent, `_fbc` and `_fbp` cookies, page address. Purchase reads them, never
+consenting visitor: IP address, user agent, `_fbc` (or the one built from the `fbclid` of the address) and `_fbp`
+cookies, page address. Purchase reads them, never
 the request that marks the order paid. An order without them sends no Purchase: the visitor refused, or the order
 was created from the back office or the command line.
 
@@ -82,6 +83,11 @@ These details are personal data, kept only as long as they are needed:
 The theme gets the identifier of the last AddToCart sent by the server with the Twig function
 `meta_conversions_api_event_id('AddToCart')` (read once, null when none is waiting) and passes it as `eventID` to
 the pixel, so that Meta counts the conversion once. Purchase uses the order reference.
+
+InitiateCheckout works the same way with `meta_conversions_api_event_id('InitiateCheckout')`: the identifier is
+remembered only when the server event is queued (the first delivery address chosen of a visit, with consent), and
+read once by the page that follows. `null` means no server event was sent, so the pixel has nothing to deduplicate
+against.
 
 ViewContent works the same way with `meta_conversions_api_event_id('ViewContent')`, but the identifier belongs to the
 page display: call it while the product page is rendered, it is the one the server event of that page carries
@@ -104,6 +110,26 @@ vendor/bin/phpunit --bootstrap vendor/thelia/modules/MetaConversionsApi/Tests/bo
 ```
 
 Nothing leaves the machine: the Conversions API is replaced by a mock.
+
+## Changes in 3.2.0
+
+- InitiateCheckout carries an identifier shared with the pixel (`meta_conversions_api_event_id('InitiateCheckout')`), as
+  AddToCart does; it is `null` when no event was sent.
+- The click identifier (`fbc`) is sent only when it is well formed and at most 90 days old: Meta flags older ones as
+  expired. The age is checked again when the event is sent, so a value frozen on an order that has expired since is
+  left out of Purchase. The event is sent without it, never held back.
+- Without a `_fbc` cookie (or when the address carries a different click), a `fbclid` parameter of the address builds
+  it as `fb.1.<now in milliseconds>.<fbclid>`, as Meta recommends: a request that carries a `fbclid` dates the built
+  value from now, as the pixel does. It lasts for the requests that carry the parameter
+  and for the order placed in them; it is not kept on the customer account.
+- The optional last segment added by the Parameter Builder library of Meta
+  (`fb.<index>.<time>.<fbclid>.<appendix>`, 1 to 64 characters of `A-Z a-z 0-9 _ -`) is accepted and the cookie is sent
+  as it is; a built value never carries one.
+- A cookie or a parameter sent as an array (`name[]=x`), or a `product_id` parameter that is not a whole number, is
+  ignored instead of interrupting the request.
+- The cookie and the `fbclid` parameter come from the visitor and are validated (prefix, subdomain index, 13-digit
+  timestamp, `A-Z a-z 0-9 _ -` and 255 characters at most for the `fbclid`). A creation time more than 5 minutes in
+  the future counts as malformed.
 
 ## Changes in 3.1.0
 

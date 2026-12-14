@@ -35,13 +35,13 @@ final readonly class VisitorSnapshot
     ) {
     }
 
-    public static function fromRequest(Request $request): self
+    public static function fromRequest(Request $request, ?int $now = null): self
     {
         return new self(
             $request->getClientIp(),
             self::stringOrNull($request->headers->get('User-Agent')),
-            self::stringOrNull($request->cookies->get(self::FACEBOOK_CLICK_COOKIE)),
-            self::stringOrNull($request->cookies->get(self::FACEBOOK_BROWSER_COOKIE)),
+            FacebookClickId::fromRequest($request, $now ?? time()),
+            self::stringOrNull($request->cookies->all()[self::FACEBOOK_BROWSER_COOKIE] ?? null),
             PageRequest::sourceUrl($request),
         );
     }
@@ -78,14 +78,19 @@ final readonly class VisitorSnapshot
     }
 
     /**
-     * The browser part of the `user_data` of an event.
+     * The browser part of the `user_data` of an event. The click identifier is checked again here: one frozen on an
+     * order may have expired since, and it is then left out.
      *
      * @return array<string, string>
      */
-    public function userData(): array
+    public function userData(?int $now = null): array
     {
         $snapshot = $this->toArray();
         unset($snapshot['source_url']);
+
+        if (isset($snapshot['fbc']) && !FacebookClickId::isSendable($snapshot['fbc'], $now ?? time())) {
+            unset($snapshot['fbc']);
+        }
 
         return $snapshot;
     }

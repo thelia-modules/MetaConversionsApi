@@ -38,12 +38,12 @@ final readonly class AxeptioVisitorConsent implements VisitorConsentInterface
 
         $vendor = $this->settings->consentVendor();
 
-        $authorizedVendors = $request->cookies->get(self::AUTHORIZED_VENDORS_COOKIE);
+        $authorizedVendors = $request->cookies->all()[self::AUTHORIZED_VENDORS_COOKIE] ?? null;
         if (\is_string($authorizedVendors)) {
             return \in_array($vendor, array_map('trim', explode(',', $authorizedVendors)), true);
         }
 
-        $choices = $request->cookies->get(self::CHOICES_COOKIE);
+        $choices = $request->cookies->all()[self::CHOICES_COOKIE] ?? null;
         if (!\is_string($choices)) {
             return false;
         }

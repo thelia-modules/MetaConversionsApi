@@ -88,7 +88,10 @@ final readonly class ConversionTracker
             return;
         }
 
-        $productId = (int) ($request->attributes->get('product_id') ?? $request->query->getInt('product_id'));
+        // The parameter is visitor input: getInt() throws on an array or on anything that is not a whole number.
+        $queryProductId = $request->query->all()['product_id'] ?? null;
+        $queryProductId = \is_string($queryProductId) ? (int) filter_var($queryProductId, \FILTER_VALIDATE_INT) : 0;
+        $productId = (int) ($request->attributes->get('product_id') ?? $queryProductId);
         $product = $productId > 0 ? ProductQuery::create()->findPk($productId) : null;
         if (null === $product) {
             return;
@@ -148,7 +151,12 @@ final readonly class ConversionTracker
         }
 
         $session->set(self::CHECKOUT_STARTED_SESSION_KEY, 1);
-        $this->queueVisitorEvent($request, self::INITIATE_CHECKOUT);
+
+        $eventId = bin2hex(random_bytes(16));
+
+        $this->queueVisitorEvent($request, self::INITIATE_CHECKOUT, eventId: $eventId);
+
+        $this->pixelEventIds->remember(self::INITIATE_CHECKOUT, $eventId);
     }
 
     public function trackRegistration(Customer $customer): void
