@@ -98,6 +98,16 @@ final readonly class Settings
         return '' === $vendor ? MetaConversionsApi::DEFAULT_CONSENT_VENDOR : $vendor;
     }
 
+    /**
+     * `reference` by default (the 2.x and 3.0 to 3.2 behaviour); anything else than the two known values counts as the default.
+     */
+    public function contentIdFormat(): string
+    {
+        $format = trim((string) MetaConversionsApi::getConfigValue(MetaConversionsApi::META_TRACKER_CONTENT_ID_FORMAT));
+
+        return MetaConversionsApi::CONTENT_ID_REFERENCE_DECLINATION === $format ? $format : MetaConversionsApi::CONTENT_ID_REFERENCE;
+    }
+
     public function snapshotRetentionDays(): int
     {
         $days = (int) MetaConversionsApi::getConfigValue(

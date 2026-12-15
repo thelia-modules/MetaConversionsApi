@@ -46,6 +46,11 @@ class ConfigurationController extends BaseAdminController
             MetaConversionsApi::setConfigValue(MetaConversionsApi::META_TRACKER_CONSENT_VENDOR, trim((string) $data['consent_vendor']));
             MetaConversionsApi::setConfigValue(MetaConversionsApi::META_TRACKER_SNAPSHOT_RETENTION_DAYS, (string) (int) $data['snapshot_retention_days']);
 
+            MetaConversionsApi::setConfigValue(
+                MetaConversionsApi::META_TRACKER_CONTENT_ID_FORMAT,
+                MetaConversionsApi::CONTENT_ID_REFERENCE_DECLINATION === $data['content_id_format'] ? MetaConversionsApi::CONTENT_ID_REFERENCE_DECLINATION : MetaConversionsApi::CONTENT_ID_REFERENCE,
+            );
+
             $token = trim((string) $data['tracker_token']);
             if ('' !== $token) {
                 MetaConversionsApi::setConfigValue(MetaConversionsApi::META_TRACKER_TOKEN, $token);

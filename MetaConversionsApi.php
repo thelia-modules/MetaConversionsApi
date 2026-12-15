@@ -42,6 +42,11 @@ class MetaConversionsApi extends BaseModule
     public const META_TRACKER_SNAPSHOT_RETENTION_DAYS = 'meta_tracker_snapshot_retention_days';
     public const DEFAULT_SNAPSHOT_RETENTION_DAYS = 30;
 
+    /** Shape of the content identifier sent to Meta: the product reference, or the reference followed by the sale element id. */
+    public const META_TRACKER_CONTENT_ID_FORMAT = 'meta_tracker_content_id_format';
+    public const CONTENT_ID_REFERENCE = 'reference';
+    public const CONTENT_ID_REFERENCE_DECLINATION = 'reference_declination';
+
     public static function configureServices(ServicesConfigurator $servicesConfigurator): void
     {
         $servicesConfigurator->load(self::getModuleCode().'\\', __DIR__)
