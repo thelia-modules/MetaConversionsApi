@@ -26,6 +26,7 @@ In the back office, module configuration page:
 | Token | the access token of the Conversions API; the field is never filled back, leave it empty to keep the saved token |
 | Active Tracker | nothing is sent while unticked |
 | Send the customer personal data | e-mail, phones, names, city, zip code, country and customer reference, hashed in SHA-256 after the normalisation Meta asks for: lower case and trimmed, names reduced to their letters, phones in digits with the calling code of the address country and without the national 0 (`33612345678`) |
+| Product identifier sent to Meta | `reference` (default) or `reference_declination`, see below |
 | Send only with the visitor consent | on by default; see below |
 | Meta vendor name in the consent tool | `facebook_pixel` by default |
 | Days the visitor details of an unpaid order are kept | 30 by default, see Purchase |
@@ -51,6 +52,27 @@ The response leaves before the call only under PHP-FPM, where Symfony calls `fas
 up to the timeout. After 5 failures in a row (timeout, error answer), nothing is sent for 10 minutes (state kept
 in the `cache.app` pool), so that an unreachable Meta does not hold every PHP worker; the events of that window
 are dropped.
+
+### Product identifier
+
+The `content_ids` and `contents[].id` of ViewContent, AddToCart and Purchase must match the `id` column of the Meta
+catalog. Setting "Product identifier sent to Meta" (key `meta_tracker_content_id_format`):
+
+| Value | Identifier | Use when |
+|---|---|---|
+| `reference` (default) | the product reference, `38148-018` | the catalog identifies a product by its reference |
+| `reference_declination` | the reference and the id of the sale element (`product_sale_elements.id`), `38148-018-41462` | the catalog has one item per sale element, the reference being the group identifier |
+
+With `reference_declination`:
+
+- AddToCart: the sale element of the cart line.
+- Purchase: the sale element of each order line, read in a single query for the whole order. A line whose sale element
+  no longer exists (deleted since the order) falls back to the reference.
+- ViewContent: the default sale element of the product, the one whose price is sent. Without a readable default sale
+  element, the reference. `content_type` stays `product`.
+
+With `reference`, the events are the same as in 3.2.0. The pixel of the browser is not part of this module: it must send
+the same form of identifier for Meta to match the two.
 
 ### Consent
 
@@ -110,6 +132,12 @@ vendor/bin/phpunit --bootstrap vendor/thelia/modules/MetaConversionsApi/Tests/bo
 ```
 
 Nothing leaves the machine: the Conversions API is replaced by a mock.
+
+## Changes in 3.3.0
+
+- New setting "Product identifier sent to Meta" (`reference` by default, or `reference_declination`): the content
+  identifier of ViewContent, AddToCart and Purchase can carry the sale element id, to match a catalog with one item per
+  sale element. Default unchanged.
 
 ## Changes in 3.2.0
 

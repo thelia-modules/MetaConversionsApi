@@ -25,5 +25,9 @@ return [
     'Send only with the visitor consent' => 'N\'envoyer qu\'avec le consentement du visiteur',
     'Meta vendor name in the consent tool' => 'Nom du fournisseur Meta dans l\'outil de consentement',
     'Letters, digits, dashes and underscores only' => 'Lettres, chiffres, tirets et tirets bas uniquement',
+    'Product identifier sent to Meta' => 'Identifiant du produit envoyé à Meta',
+    'Must match the id column of the Meta catalog: the reference alone, or the reference followed by the id of the sale element' => 'Doit correspondre à la colonne id du catalogue Meta : la référence seule, ou la référence suivie de l\'id de la déclinaison',
+    'Reference (38148-018)' => 'Référence (38148-018)',
+    'Reference and sale element id (38148-018-41462)' => 'Référence et id de déclinaison (38148-018-41462)',
     'Days the visitor details of an unpaid order are kept' => 'Durée de conservation (jours) des données du visiteur d\'une commande non payée',
 ];

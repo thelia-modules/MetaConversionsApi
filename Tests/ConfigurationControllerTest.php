@@ -56,6 +56,18 @@ final class ConfigurationControllerTest extends ConversionTestCase
         self::assertSame('a-new-token', MetaConversionsApi::getConfigValue(MetaConversionsApi::META_TRACKER_TOKEN));
     }
 
+    public function testTheContentIdentifierFormatIsSavedAndNeverLeftUnknown(): void
+    {
+        $this->save(['tracker_pixel_id' => self::PIXEL_ID, 'content_id_format' => MetaConversionsApi::CONTENT_ID_REFERENCE_DECLINATION]);
+        self::assertSame(MetaConversionsApi::CONTENT_ID_REFERENCE_DECLINATION, MetaConversionsApi::getConfigValue(MetaConversionsApi::META_TRACKER_CONTENT_ID_FORMAT));
+
+        $this->save(['tracker_pixel_id' => self::PIXEL_ID, 'content_id_format' => 'nonsense']);
+        self::assertSame(MetaConversionsApi::CONTENT_ID_REFERENCE_DECLINATION, MetaConversionsApi::getConfigValue(MetaConversionsApi::META_TRACKER_CONTENT_ID_FORMAT), 'A value outside the choices is refused, the saved one stays.');
+
+        $this->save(['tracker_pixel_id' => self::PIXEL_ID, 'content_id_format' => MetaConversionsApi::CONTENT_ID_REFERENCE]);
+        self::assertSame(MetaConversionsApi::CONTENT_ID_REFERENCE, MetaConversionsApi::getConfigValue(MetaConversionsApi::META_TRACKER_CONTENT_ID_FORMAT));
+    }
+
     public function testAPixelIdThatIsNotANumberIsRefused(): void
     {
         $this->save(['tracker_pixel_id' => '12<script>', 'tracker_token' => 'a-new-token']);

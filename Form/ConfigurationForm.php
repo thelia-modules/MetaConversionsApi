@@ -17,6 +17,7 @@ namespace MetaConversionsApi\Form;
 use MetaConversionsApi\MetaConversionsApi;
 use MetaConversionsApi\Service\Settings;
 use Symfony\Component\Form\Extension\Core\Type\CheckboxType;
+use Symfony\Component\Form\Extension\Core\Type\ChoiceType;
 use Symfony\Component\Form\Extension\Core\Type\IntegerType;
 use Symfony\Component\Form\Extension\Core\Type\PasswordType;
 use Symfony\Component\Form\Extension\Core\Type\TextType;
@@ -58,6 +59,16 @@ class ConfigurationForm extends BaseForm
                 'help' => $settings->hasAccessToken()
                     ? $translator->trans('A token is saved: leave empty to keep it', [], MetaConversionsApi::DOMAIN_NAME)
                     : $translator->trans('No token saved yet', [], MetaConversionsApi::DOMAIN_NAME),
+            ])
+            ->add('content_id_format', ChoiceType::class, [
+                'required' => true,
+                'label' => $translator->trans('Product identifier sent to Meta', [], MetaConversionsApi::DOMAIN_NAME),
+                'help' => $translator->trans('Must match the id column of the Meta catalog: the reference alone, or the reference followed by the id of the sale element', [], MetaConversionsApi::DOMAIN_NAME),
+                'choices' => [
+                    $translator->trans('Reference (38148-018)', [], MetaConversionsApi::DOMAIN_NAME) => MetaConversionsApi::CONTENT_ID_REFERENCE,
+                    $translator->trans('Reference and sale element id (38148-018-41462)', [], MetaConversionsApi::DOMAIN_NAME) => MetaConversionsApi::CONTENT_ID_REFERENCE_DECLINATION,
+                ],
+                'data' => $settings->contentIdFormat(),
             ])
             ->add('tracker_active', CheckboxType::class, [
                 'required' => false,
